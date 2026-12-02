@@ -418,6 +418,8 @@ Exportação PDF e Excel na Fase 4.
 
 **Venda válida em um período P** = venda com dataVenda ∈ P **e** (situação = válida **ou** canceladaEm > fim de P). Todo indicador de vendas (FB, quantidade, ticket, LB médio, ranking, metas) usa essa definição, e por isso os meses passados não mudam quando uma venda é cancelada depois.
 
+**Aditividade:** o FB isolado não é aditivo entre períodos (uma venda cancelada dentro de um período longo não entra no FB dele, mas entra no do mês da venda e sai como cancelamento no mês seguinte). Receita líquida, lucro bruto e demais linhas abaixo **são aditivas** — verificado em teste.
+
 **Cancelamento no mesmo período:** a venda deixa de ser válida e não entra no FB (não aparece como dedução).
 
 **Cancelamento ou devolução em período posterior:** o período original fica intacto. No período do cancelamento é lançada a **reversão integral** da venda: (−) receita bruta, (+) tributos estimados, (+) CVV (o veículo volta ao estoque pelo CTV original), (+) comissão estornada e (+) taxas financeiras estornadas. O efeito líquido no mês é o estorno do *resultado* da venda, não do seu preço. Em quantidade, o mês do cancelamento recebe −1 unidade, refletida também no ranking e nas metas desse mês.
@@ -643,6 +645,8 @@ Como não há servidor, a autenticação é **simulada** (seletor de perfil). As
 | Movimento | Entrada em cascata dos painéis, contadores animados, crescimento de barras e traço da linha (GSAP); troca de tela com desfoque; tudo desligado com `prefers-reduced-motion` |
 | Temas | Claro e escuro desde a Fase 0 (alternância na barra superior), já presentes na referência |
 | Acessibilidade | Mantidos os recursos da referência: `prefers-reduced-transparency`/`prefers-contrast` trocam vidro por superfície sólida; `forced-colors` suportado |
+
+> **Revisão 1.2 (02/12/2026) — paleta:** por autorização do usuário, a paleta foi adaptada à foto do salão de revenda: grafite neutro + destaque cobre, sem sépia, mantendo estrutura, tokens e a semântica teal/coral/ocre/ink (DT-14). Os valores de cor da tabela acima valem como referência de estrutura; os valores em uso estão em `src/styles/index.css`.
 
 **Adaptações necessárias (preservando a identidade):**
 

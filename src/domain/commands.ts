@@ -114,6 +114,22 @@ function vehicleOf(ds: DataSet, id: ID): Vehicle {
   return v;
 }
 
+/** Garante que a referência existe (planejamento §7.2: sem registros órfãos). */
+function requireCustomer(ds: DataSet, id: ID): void {
+  if (!ds.customers.some((c) => c.id === id)) throw new DomainError("Cliente não encontrado.");
+}
+
+function requireSeller(ds: DataSet, id: ID, at: string): void {
+  const s = ds.sellers.find((x) => x.id === id);
+  if (!s) throw new DomainError("Vendedor não encontrado.");
+  if (s.hiredAt > at.slice(0, 10) || (s.terminatedAt && s.terminatedAt < at.slice(0, 10)))
+    throw new DomainError(`${s.name} não está ativo nesta data.`);
+}
+
+function requireLead(ds: DataSet, id: ID | undefined): void {
+  if (id && !ds.leads.some((l) => l.id === id)) throw new DomainError("Lead não encontrado.");
+}
+
 function checkRev(v: Vehicle, rev?: number): void {
   if (rev !== undefined && rev !== v.rev)
     throw new DomainError("O veículo foi alterado por outro usuário. Atualize a tela e tente novamente.");
@@ -143,6 +159,8 @@ export function approvePurchase(ds: DataSet, ctx: Ctx, vehicleId: ID): DataSet {
     throw new DomainError("Valor acima da alçada do gestor: requer administrador.");
   tx.update("vehicles", v.id, { acquisitionDate: tx.day } as Partial<Vehicle>);
   tx.move(vehicleOf(tx.ds, v.id), v.acquisitionOrigin === "troca" ? "troca_recebida" : "compra", "aguardando_documentacao", { refType: "purchase" });
+  // RN-15: veículo de troca é quitado por compensação na venda — sem conta a pagar e sem caixa.
+  if (v.acquisitionOrigin === "troca") throw new DomainError("Veículo de troca entra pelo fluxo da venda, não pela aprovação de compra.");
   tx.add("payables", {
     id: tx.id("PAG"),
     origin: "aquisicao",
@@ -166,8 +184,7 @@ export function changeVehicleStatus(ds: DataSet, ctx: Ctx, vehicleId: ID, to: Ve
   if (to === "disponivel") throw new DomainError("Use a liberação para venda, que verifica os requisitos.");
   if (to === "vendido" || to === "reservado" || to === "entregue") throw new DomainError("Use o fluxo de vendas para esta operação.");
   transition(tx, v, to);
-  if (["disponivel", "em_preparacao", "em_manutencao", "compra_desfeita"].includes(to) && !reason.trim() && v.status === "disponivel")
-    throw new DomainError("Informe o motivo.");
+  if (v.status === "disponivel" && !reason.trim()) throw new DomainError("Informe o motivo para retirar o veículo da venda.");
   if (to === "compra_desfeita" && !reason.trim()) throw new DomainError("Informe o motivo para desfazer a compra.");
   const type: MovementType = to === "em_manutencao" ? "envio_manutencao" : to === "em_preparacao" ? "envio_preparacao" : to === "compra_desfeita" ? "compra_desfeita" : "ajuste_status";
   tx.move(v, type, to, { note: reason });
@@ -180,10 +197,21 @@ export function changeVehicleStatus(ds: DataSet, ctx: Ctx, vehicleId: ID, to: Ve
         id: tx.id("DSP"), category: "perda_compra_desfeita", kind: "direta", nature: "variavel", capitalized: false, vehicleId: v.id,
         competence: tx.day, amount: spent, description: "Perda com compra desfeita (despesas incorridas)", supplier: "—", status: "ativa",
       });
-    tx.add("receivables", {
-      id: tx.id("REC"), kind: "fornecedor", counterparty: "Fornecedor (estorno da compra)", number: 1, of: 1,
-      dueDate: addDays(tx.day, 10), amount: v.acquisitionCost, canceled: false,
-    });
+    // tarefas abertas são canceladas
+    for (const t of tx.ds.tasks.filter((x) => x.vehicleId === v.id && (x.status === "pendente" || x.status === "andamento")))
+      tx.update("tasks", t.id, { status: "cancelada" } as Partial<Task>);
+    // conta de aquisição: cancela o que não foi pago; o que já foi pago vira recebível do fornecedor
+    let paidToSupplier = 0;
+    for (const p of tx.ds.payables.filter((x) => x.origin === "aquisicao" && x.refId === v.id && !x.canceled)) {
+      const paid = sum(tx.ds.payments.filter((x) => x.payableId === p.id).map((x) => x.amount));
+      paidToSupplier += paid;
+      if (paid < p.amount) tx.update("payables", p.id, { canceled: true, amount: paid, description: `${p.description} (compra desfeita)` });
+    }
+    if (paidToSupplier > 0)
+      tx.add("receivables", {
+        id: tx.id("REC"), kind: "fornecedor", counterparty: "Fornecedor (estorno da compra)", number: 1, of: 1,
+        dueDate: addDays(tx.day, 10), amount: paidToSupplier, canceled: false,
+      });
   }
   tx.audit("status", "veiculo", v.id, `${STATUS_LABEL[v.status]} → ${STATUS_LABEL[to]}`, reason);
   return tx.done();
@@ -312,7 +340,9 @@ export function reserveVehicle(ds: DataSet, ctx: Ctx, input: { vehicleId: ID; cu
   checkRev(v, input.rev);
   if (tx.ds.reservations.some((r) => r.vehicleId === v.id && r.status === "ativa")) throw new DomainError("Este veículo já possui uma reserva ativa.");
   transition(tx, v, "reservado");
-  if (!tx.ds.customers.some((c) => c.id === input.customerId)) throw new DomainError("Cliente não encontrado.");
+  requireCustomer(tx.ds, input.customerId);
+  requireSeller(tx.ds, input.sellerId, tx.at);
+  if (ctx.user.role === "vendedor" && ctx.user.sellerId !== input.sellerId) throw new DomainError("O vendedor só reserva em seu próprio nome.");
   const rid = tx.id("RES");
   tx.add("reservations", {
     id: rid, vehicleId: v.id, customerId: input.customerId, sellerId: input.sellerId, createdAt: tx.day,
@@ -369,12 +399,18 @@ export function registerSale(ds: DataSet, ctx: Ctx, input: SaleInput): DataSet {
   need(ctx, "registrar_venda");
   positive(input.price, "Preço");
   if (!input.sellers.length) throw new DomainError("Informe o vendedor.");
+  if (input.sellers.some((s) => !(s.share > 0 && s.share <= 1))) throw new DomainError("Percentual de vendedor inválido.");
+  if (new Set(input.sellers.map((s) => s.sellerId)).size !== input.sellers.length) throw new DomainError("Vendedor repetido na venda.");
+  // Troca ainda sem fluxo próprio na interface (cria veículo, aquisição e compensação): bloqueada até existir.
+  if (input.payments.some((p) => p.method === "troca")) throw new DomainError("Pagamento com veículo na troca ainda não está disponível nesta versão.");
+  if (input.payments.some((p) => p.method === "sinal")) throw new DomainError("O sinal é abatido automaticamente a partir da reserva.");
+  requireCustomer(ds, input.customerId);
+  for (const s of input.sellers) requireSeller(ds, s.sellerId, ctx.at ?? `${ds.params.referenceDate}T12:00`);
+  requireLead(ds, input.leadId);
   const shares = sum(input.sellers.map((s) => s.share));
   if (Math.abs(shares - 1) > 1e-9) throw new DomainError("A soma dos percentuais dos vendedores deve ser 100%.");
   if (ctx.user.role === "vendedor" && !input.sellers.some((s) => s.sellerId === ctx.user.sellerId))
     throw new DomainError("O vendedor só registra vendas em que participa.");
-  const paid = sum(input.payments.map((p) => p.amount));
-  if (paid !== input.price) throw new DomainError("A soma das formas de pagamento deve ser igual ao preço.");
   if (input.payments.some((p) => p.amount <= 0)) throw new DomainError("Formas de pagamento com valor inválido.");
   const tx = new Tx(ds, ctx);
   const v = vehicleOf(tx.ds, input.vehicleId);
@@ -384,6 +420,11 @@ export function registerSale(ds: DataSet, ctx: Ctx, input: SaleInput): DataSet {
   const reservation = tx.ds.reservations.find((r) => r.vehicleId === v.id && r.status === "ativa");
   if (reservation && reservation.customerId !== input.customerId)
     throw new DomainError("Veículo reservado para outro cliente. Cancele a reserva antes.");
+  // O sinal da reserva (adiantamento) abate o saldo: formas informadas + sinal = preço (§6.2)
+  const deposit = reservation?.deposit ?? 0;
+  const paid = sum(input.payments.map((p) => p.amount));
+  if (paid + deposit !== input.price)
+    throw new DomainError(deposit ? "Formas de pagamento + sinal da reserva devem somar o preço." : "A soma das formas de pagamento deve ser igual ao preço.");
   transition(tx, v, "vendido");
   const below = input.price < v.minPrice;
   if (below) need(ctx, "aprovar_abaixo_minimo");
@@ -395,7 +436,7 @@ export function registerSale(ds: DataSet, ctx: Ctx, input: SaleInput): DataSet {
   const sale: Sale = {
     id: saleId, vehicleId: v.id, customerId: input.customerId, leadId: input.leadId, sellers: input.sellers, date: tx.day,
     listPriceAtSale: v.listPrice, price: input.price,
-    payments: input.payments.map(({ method, amount }) => ({ method, amount })),
+    payments: [...(deposit ? [{ method: "sinal" as const, amount: deposit }] : []), ...input.payments.map(({ method, amount }) => ({ method, amount }))],
     financeInstitution: input.financeInstitution, financeFee: input.financeFee ?? 0, status: "valida",
     belowMinApprovedBy: below ? ctx.user.id : undefined, deliveryBlockers: blockers,
   };
@@ -414,6 +455,11 @@ export function registerSale(ds: DataSet, ctx: Ctx, input: SaleInput): DataSet {
     }
   }
   if (reservation) tx.update("reservations", reservation.id, { status: "convertida", depositOutcome: reservation.deposit > 0 ? "abatido" : undefined });
+  // taxa financeira paga pela loja: conta a pagar vinculada à venda (sai do caixa)
+  if (input.financeFee && input.financeFee > 0)
+    tx.add("payables", { id: tx.id("PAG"), origin: "despesa", refId: saleId, counterparty: input.financeInstitution ?? "Instituição financeira", dueDate: addDays(tx.day, 7), amount: input.financeFee, canceled: false, description: `Taxa financeira — venda ${saleId}` });
+  if (input.payments.some((p) => p.method === "financiamento") && !input.financeInstitution?.trim())
+    throw new DomainError("Informe a instituição do financiamento aprovado (RN-19).");
   if (input.financeReturn && input.financeReturn > 0)
     tx.add("revenues", { id: tx.id("RAD"), category: "retorno_financiamento", saleId, competence: tx.day, amount: input.financeReturn, description: "Retorno da financeira" });
   // Comissão por venda, distribuída pelos percentuais (RN-10/RN-11)
@@ -517,14 +563,33 @@ export function cancelSale(
   tx.update("sales", s.id, { status: delivered ? "devolvida" : "cancelada", canceledAt: tx.day, cancelReason: input.reason.trim() } as Partial<Sale>);
   // estorno de comissões (registro negativo vinculado)
   for (const c of tx.ds.commissions.filter((x) => x.saleId === s.id && !x.reversalOf && x.amount > 0)) {
+    // conta a pagar da comissão: o que não foi pago é cancelado; o que já foi pago vira débito do vendedor
+    let paidCommission = 0;
+    for (const p of tx.ds.payables.filter((x) => x.origin === "comissao" && x.refId === c.id && !x.canceled)) {
+      const paid = sum(tx.ds.payments.filter((x) => x.payableId === p.id).map((x) => x.amount));
+      paidCommission += paid;
+      if (paid < p.amount) tx.update("payables", p.id, { canceled: true, amount: paid, description: `${p.description} (venda cancelada)` });
+    }
+    if (paidCommission > 0)
+      tx.add("receivables", { id: tx.id("REC"), saleId: undefined, kind: "outros", counterparty: `Vendedor ${c.sellerId} (estorno de comissão paga)`, number: 1, of: 1, dueDate: addDays(tx.day, 30), amount: paidCommission, canceled: false });
     tx.update("commissions", c.id, { state: c.state === "paga" ? "paga" : "estornada" } as Partial<Commission>);
     tx.add("commissions", { ...c, id: tx.id("COM"), competence: tx.day, amount: -c.amount, state: "estornada", reversalOf: c.id });
   }
-  // recebíveis em aberto são cancelados; valores recebidos geram devolução rastreável
+  // recebíveis em aberto são cancelados; valores recebidos (inclusive o sinal da reserva) geram devolução rastreável
   let received = 0;
-  for (const r of tx.ds.receivables.filter((x) => x.saleId === s.id && !x.canceled)) {
+  const reservation = tx.ds.reservations.find((r) => r.vehicleId === s.vehicleId && r.status === "convertida" && r.customerId === s.customerId && s.payments.some((p) => p.method === "sinal"));
+  const linked = tx.ds.receivables.filter((x) => !x.canceled && (x.saleId === s.id || (reservation && x.reservationId === reservation.id)));
+  for (const r of linked) {
     received += receivedOf(tx.ds, r);
-    tx.update("receivables", r.id, { canceled: true });
+    if (r.saleId === s.id) tx.update("receivables", r.id, { canceled: true });
+  }
+  // taxa financeira da venda ainda não paga é cancelada
+  for (const p of tx.ds.payables.filter((x) => x.origin === "despesa" && x.refId === s.id && !x.canceled)) tx.update("payables", p.id, { canceled: true });
+  // RN-04 (b): veículo de troca ainda em estoque é convertido em compra direta — valor de avaliação vira conta a pagar ao cliente
+  if (s.tradeInVehicleId) {
+    const t = tx.ds.vehicles.find((x) => x.id === s.tradeInVehicleId);
+    if (t)
+      tx.add("payables", { id: tx.id("PAG"), origin: "aquisicao", refId: t.id, counterparty: "Cliente (troca convertida em compra direta)", dueDate: addDays(tx.day, 5), amount: t.acquisitionCost, canceled: false, description: `Troca convertida em compra — ${t.plate}` });
   }
   const refund = input.refundAmount ?? received;
   if (refund > received) throw new DomainError("Valor a devolver maior que o recebido.");
@@ -593,6 +658,8 @@ export function createLead(
   if (name.length < 3) throw new DomainError("Informe o nome do cliente.");
   if (!/^\(\d{2}\) \d{4,5}-\d{4}$/.test(input.phone)) throw new DomainError("Telefone no formato (00) 00000-0000.");
   if (input.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)) throw new DomainError("E-mail inválido.");
+  requireSeller(ds, input.sellerId, ctx.at ?? `${ds.params.referenceDate}T12:00`);
+  if (ctx.user.role === "vendedor" && ctx.user.sellerId !== input.sellerId) throw new DomainError("O vendedor só cria leads para a própria carteira.");
   const dup = ds.customers.find((c) => c.phone === input.phone || (input.email && c.email === input.email));
   const tx = new Tx(ds, ctx);
   const customerId = dup?.id ?? tx.id("CLI");

@@ -30,7 +30,7 @@
   --gd-pick-ink: #1b1e23;
   --gd-copper: #b85a17;
   --gd-copper-soft: #e8955a;
-  --gd-coral: #b23b22;
+  --gd-coral: #b3261e;
   --gd-teal: #0a6a57;
   --gd-ochre: #8f5c00;
   --gd-graph-ink: #39404a;
@@ -73,7 +73,7 @@
   --gd-pick-ink: #15181d;
   --gd-copper: #f0a46a;
   --gd-copper-soft: #f0a46a;
-  --gd-coral: #ff9677;
+  --gd-coral: #ff8f86;
   --gd-teal: #6ed6bc;
   --gd-ochre: #f0bf5e;
   --gd-graph-ink: #d5dae1;
@@ -124,6 +124,7 @@
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 18%), 0 2px 7px rgb(var(--gd-dark-shadow) / 22%);
 }
 .gd-logo svg { width: 22px; height: 22px; }
+.gd-brand > div { min-inline-size: 0; }
 .gd-brand strong { display: block; font-size: 12px; letter-spacing: .17em; line-height: 1.1; font-weight: 850; }
 .gd-brand small { display: block; margin-block-start: 3px; font-size: 10.5px; color: var(--gd-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gd-ask {
@@ -175,7 +176,7 @@
   -webkit-backdrop-filter: blur(var(--gd-panel-frost, 14px)) saturate(1.24);
 }
 .gd-stage-scroll {
-  block-size: max(605px, calc(100svh - 128px)); overflow: auto; overscroll-behavior: contain;
+  block-size: max(605px, min(900px, calc(100svh - 150px))); overflow: auto; overscroll-behavior: contain;
   scrollbar-width: thin; scrollbar-color: var(--gd-line) transparent; border-radius: inherit;
   padding: clamp(19px, 2.15vw, 35px) clamp(25px, 3.2vw, 49px) 48px;
 }
@@ -238,6 +239,7 @@ button.gd-metric:hover, a.gd-metric:hover { background: linear-gradient(144deg, 
   box-shadow: inset 0 1px 2px rgb(255 228 205 / 35%), 0 8px 18px rgb(20 23 28 / 25%);
 }
 .gd-metric[data-tone="feature"]:hover { filter: brightness(1.08); background: radial-gradient(ellipse at 8% -20%, rgb(232 149 90 / 62%), transparent 66%), linear-gradient(145deg, #30363f, #171a20); }
+.gd-metric-head > span:first-child { min-block-size: 2lh; display: flex; align-items: flex-start; }
 .gd-metric-head { display: flex; justify-content: space-between; align-items: center; gap: 4px; min-inline-size: 0; font-size: 11.5px; font-weight: 740; }
 .gd-metric-icon, .gd-list-icon { display: grid; place-items: center; flex: none; color: inherit; inline-size: 28px; block-size: 28px; border-radius: 10px; background: var(--gd-inner); box-shadow: inset 0 1px 0 var(--gd-gloss); }
 .gd-metric-icon svg, .gd-list-icon svg { width: 14px; height: 14px; }
@@ -245,6 +247,7 @@ button.gd-metric:hover, a.gd-metric:hover { background: linear-gradient(144deg, 
 .gd-metric-value { display: block; font-size: clamp(21px, 2.1vw, 32px); line-height: 1.05; margin-block: 4px 7px; letter-spacing: -.05em; font-weight: 815; white-space: nowrap; }
 .gd-metric.compact { min-block-size: 0; padding: 9px 11px; }
 .gd-metric.compact .gd-metric-value { font-size: 19px; margin-block: 3px 2px; }
+.gd-metric-caption > span { text-wrap: balance; }
 .gd-metric-caption, .gd-balance-change { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--gd-muted); font-size: 10.5px; font-weight: 680; }
 .gd-delta { display: inline-flex; align-items: center; gap: 2px; color: var(--gd-teal); font-weight: 850; border-radius: 6px; padding: 2px 4px; background: color-mix(in srgb, var(--gd-teal) 12%, transparent); }
 .gd-delta[data-attention="true"] { color: var(--gd-coral); background: color-mix(in srgb, var(--gd-coral) 11%, transparent); }
@@ -438,17 +441,20 @@ button.gd-hbar:hover { background: var(--gd-inner); }
 .gd-footer svg { width: 11px; height: 11px; }
 
 /* ---------- Diálogos, gaveta e avisos ---------- */
-.gd-dialog { max-inline-size: min(calc(100% - 26px), 520px); inline-size: 100%; border-radius: 23px; border: 1px solid var(--gd-rim); color: var(--gd-ink); padding: 0; background: var(--gd-surface); box-shadow: 0 20px 80px rgb(var(--gd-dark-shadow) / 38%); }
+.gd-dialog { margin: auto; max-inline-size: min(calc(100% - 26px), 520px); inline-size: 100%; border-radius: 23px; border: 1px solid var(--gd-rim); color: var(--gd-ink); padding: 0; background: var(--gd-surface); box-shadow: 0 20px 80px rgb(var(--gd-dark-shadow) / 38%); }
 .gd-dialog.wide { max-inline-size: min(calc(100% - 26px), 760px); }
 .gd-dialog::backdrop { background: rgb(14 17 22 / 45%); backdrop-filter: blur(5px); }
 .gd-dialog-inner { padding: 18px; max-block-size: min(86svh, 820px); overflow: auto; }
 .gd-dialog-inner > header { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 13px; }
 .gd-dialog-inner h2 { font-size: 22px; font-weight: 830; letter-spacing: -.045em; }
 .gd-dialog-inner footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
-.gd-drawer { margin: 0 0 0 auto; block-size: 100svh; max-block-size: 100svh; inline-size: min(100%, 620px); max-inline-size: 100%; border-radius: 26px 0 0 26px; }
+.gd-drawer { margin: 0 0 0 auto; margin-block: 0; block-size: 100svh; max-block-size: 100svh; inline-size: min(100%, 620px); max-inline-size: 100%; border-radius: 26px 0 0 26px; }
 .gd-drawer .gd-dialog-inner { max-block-size: 100svh; block-size: 100%; }
 .gd-command-input { inline-size: 100%; padding-inline: 10px; margin-bottom: 8px; min-block-size: 46px; }
 .gd-command-input input { min-block-size: 44px; font-size: 14px; width: 100%; }
+.gd-app .gd-command-input input:focus-visible, .gd-app .gd-search input:focus-visible, .gd-app .gd-filter select:focus-visible { outline: none; }
+.gd-search:focus-within { border-radius: 10px; }
+.gd-command-input:focus-within { outline-offset: 2px; }
 .gd-quick-list { display: grid; gap: 5px; }
 .gd-quick-list button, .gd-quick-list a { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; text-align: start; border: 1px solid var(--gd-line); border-radius: 11px; background: var(--gd-inner); }
 .gd-quick-list :is(button, a):is(:hover, [data-active="true"]) { background: var(--gd-raised); }
@@ -530,6 +536,7 @@ button.gd-hbar:hover { background: var(--gd-inner); }
   .gd-metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gd-top { grid-template-columns: minmax(0, 1fr) minmax(200px, 320px) auto; }
   .gd-profile span:last-child { display: none; }
+  .gd-brand small { display: none; }
   .gd-profile { padding-right: 3px; }
 }
 @media (max-width: 760px) {

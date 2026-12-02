@@ -56,8 +56,8 @@ export const HISTORY_START = "2025-11-01";
 
 export const DEFAULT_PARAMS: Params = {
   referenceDate: REFERENCE_DATE,
-  initialCash: 85_000_000,
-  initialCashDate: "2025-08-01",
+  initialCash: 420_000_000,
+  initialCashDate: "2025-07-01",
   saleTaxRate: 0.1,
   additionalRevenueTaxRate: 0.1133,
   incomeTaxRate: 0.24,
@@ -508,6 +508,7 @@ export function generateDataSet(opts: SeedOptions = {}): DataSet {
       const c: Commission = { id: nid("COM"), saleId, sellerId: sp.sellerId, competence: day, base: gain, amount, state: "provisionada", ruleVersion: 1 };
       commissions.push(c);
     });
+    if (financeFee > 0) payable("despesa", saleId, institution ?? "Instituição financeira", addDays(day, 7), financeFee, `Taxa financeira — venda ${saleId}`, 0);
     if (institution && chance(0.55)) revenues.push({ id: nid("RAD"), category: "retorno_financiamento", saleId, competence: day, amount: toCents(round100(r(300, 1_400))), description: `Retorno ${institution}` });
     // recebíveis
     for (const p of merged) {
@@ -670,8 +671,8 @@ export function generateDataSet(opts: SeedOptions = {}): DataSet {
           reservedFor.set(v.id, { resId, saleDay: addDays(day, ri(1, 3)), customer, sellerId: seller.id, lead, willCancel: chance(0.12) });
         } else {
           const s = doSale(day, v, seller.id, customer, lead);
-          if (chance(0.04)) scheduledCancel.set(s.id, { day: addDays(day, ri(1, 3)), afterDelivery: false });
-          else if (chance(0.008)) scheduledCancel.set(s.id, { day: addDays(day, ri(12, 20)), afterDelivery: true });
+          if (chance(0.05)) scheduledCancel.set(s.id, { day: addDays(day, ri(1, 3)), afterDelivery: false });
+          else if (chance(0.016)) scheduledCancel.set(s.id, { day: addDays(day, ri(12, 20)), afterDelivery: true });
         }
       }
       // leads que não convertem
@@ -756,7 +757,7 @@ export function generateDataSet(opts: SeedOptions = {}): DataSet {
   {
     const avail = vehicles.filter((v) => v.status === "disponivel").sort((a, b) => (a.acquisitionDate < b.acquisitionDate ? 1 : -1));
     avail.slice(3, 7).forEach((v, i) => {
-      const wanted = addDays(REF, -[0, 1, 2, 5][i]);
+      const wanted = addDays(REF, -[0, 1, 2, 2][i]);
       const created = v.releasedAt && v.releasedAt > wanted ? v.releasedAt : wanted;
       const seller = pick(activeSellers(created));
       const { lead, customer } = leadFor(addDays(created, 1), seller.id, true);

@@ -33,7 +33,7 @@ export const NAV: NavItem[] = [
   { to: "/vendas", label: "Vendas", short: "Vendas", icon: BadgeDollarSign, description: "Reservas, vendas, entregas e cancelamentos.", roles: ["administrador", "gestor", "vendedor", "financeiro"], mobile: true },
   { to: "/crm", label: "CRM", short: "CRM", icon: Users, description: "Leads, funil, clientes e motivos de perda.", roles: ["administrador", "gestor", "vendedor"] },
   { to: "/equipe", label: "Equipe", short: "Equipe", icon: Trophy, description: "Ranking, metas e comissões dos vendedores.", roles: ["administrador", "gestor", "vendedor", "financeiro"] },
-  { to: "/financeiro", label: "Financeiro", short: "Finanças", icon: Landmark, description: "DRE gerencial, rentabilidade, caixa e contas.", roles: ["administrador", "gestor", "financeiro"], mobile: true },
+  { to: "/financeiro", label: "Financeiro", short: "Financeiro", icon: Landmark, description: "DRE gerencial, rentabilidade, caixa e contas.", roles: ["administrador", "gestor", "financeiro"], mobile: true },
   { to: "/relatorios", label: "Relatórios", short: "Relatórios", icon: FileBarChart2, description: "Central de relatórios com exportação.", roles: ["administrador", "gestor", "financeiro"] },
   { to: "/configuracoes", label: "Configurações", short: "Ajustes", icon: Settings, description: "Perfil da demonstração, parâmetros e auditoria.", roles: all },
 ];

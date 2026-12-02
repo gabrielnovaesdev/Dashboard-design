@@ -15,12 +15,12 @@ Formato: contexto → decisão → consequências. Decisões novas são acrescen
 **Consequências:** não há especialista em banco de dados; integridade garantida pela camada de domínio e por testes de invariantes. Um backend futuro substitui apenas a implementação dos repositórios.
 
 ## DT-03 — Pilha de frontend *(complementada por DT-11)*
-**Decisão:** React + TypeScript (estrito) + Vite; React Router; Tailwind CSS com tokens; Zustand; Zod; date-fns.
+**Decisão:** React + TypeScript (estrito) + Vite; React Router; Tailwind CSS com tokens; Zustand; Zod. *(02/12/2026: date-fns removido — datas em funções próprias de `src/domain/dates.ts`.)*
 **Motivo:** ecossistema maduro, tipagem forte para regras financeiras, build rápido, sem servidor.
 
 ## DT-04 — Gráficos e tabelas *(substituída em parte por DT-12)*
 **Decisão original:** Apache ECharts para gráficos; TanStack Table + TanStack Virtual para tabelas.
-**Situação:** a parte de gráficos foi substituída por DT-12. TanStack Table + Virtual continua valendo.
+**Situação:** gráficos substituídos por DT-12. Em 02/12/2026 a tabela passou a ser própria (`src/components/ui/data-table.tsx`) e as dependências TanStack foram removidas; virtualização só se o teste de volume 10× (Fase 4) exigir.
 
 ## DT-05 — Sem integrações externas
 **Decisão:** valor de mercado, origem de leads e documentação são informados manualmente. Nenhuma integração com FIPE, DETRAN, portais, bancos ou redes sociais é simulada como se existisse.
@@ -55,3 +55,13 @@ Formato: contexto → decisão → consequências. Decisões novas são acrescen
 ## DT-10 — Cancelamento em período posterior não reescreve o passado
 **Decisão:** cancelamento no mesmo mês invalida a venda; em mês posterior, gera no mês do cancelamento a reversão integral do resultado da venda (receita, tributos, CVV, comissão, taxas) e −1 unidade. "Venda válida em P" considera canceladaEm > fim de P como válida naquele período.
 **Motivo:** meses já analisados permanecem estáveis e rastreáveis.
+
+## DT-13 — Estrutura enxuta do domínio e persistência sem repositório
+**Contexto:** CLAUDE.md e §4.3 previam diretórios `commands/`, `status/`, `entities/`, `rules/`, `data/repositories/` e `app/routing`. Na Fase 0 o domínio coube em arquivos únicos (achado F0-A05).
+**Decisão:** manter `src/domain/{types,dates,status,permissions,commands}.ts` e `src/domain/metrics/*.ts`; seed em `src/data/seed.ts`; persistência encapsulada em `src/app/store.ts` (que cumpre o papel do "repositório" de DT-02); rotas em `src/App.tsx`. Um arquivo vira diretório ao passar de ~800 linhas ou ter submódulos independentes (previsto para `commands.ts` na Fase 1). Interface de repositório só se surgir outra forma de armazenamento.
+**Consequências:** menos indireção; CLAUDE.md atualizado.
+
+## DT-14 — Paleta adaptada à foto do salão (grafite + cobre)
+**Contexto:** o usuário autorizou em 01/12/2026 buscar os criativos e "adaptar as cores corretas para que fique bonito". A foto escolhida (salão de revenda, tons neutros com um carro laranja) não combina com o sépia quente da referência. A auditoria visual (F0-V02) apontou a divergência sem decisão registrada.
+**Decisão:** manter toda a estrutura, os nomes de token `--gd-*`, os efeitos de vidro e a tipografia da referência, trocando só a paleta: tinta grafite (`#1b1e23`), vidro neutro frio, destaque **cobre** (`--gd-copper #b85a17`) em marca, orbe, foco e KPI principal (grafite com brilho cobre). Semântica preservada: teal = positivo, coral (`#b3261e`, mais vermelho para não confundir com o cobre) = atenção/crítico, ocre = aviso, ink = neutro. Filtro do fundo sem sépia.
+**Consequências:** §10.1 do planejamento atualizado; o auditor visual compara estrutura e acabamento com a referência, e a paleta com esta decisão.

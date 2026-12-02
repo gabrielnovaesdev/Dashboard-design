@@ -55,13 +55,15 @@ export function LineChart({
   const [active, setActive] = useState<number | null>(null);
   const width = 600;
   const all = series.flatMap((s) => s.values);
-  const maxV = niceMax(Math.max(0, ...all) * 1.08);
-  const minRaw = Math.min(0, ...all);
-  const minV = minRaw < 0 ? -niceMax(Math.abs(minRaw) * 1.1) : 0;
+  // marcas redondas (passos 1–2–2,5–5): 4 intervalos
+  const step = niceMax((Math.max(0, ...all) - Math.min(0, ...all)) / 4) || 1;
+  const minV = Math.min(0, ...all) < 0 ? -Math.ceil(Math.abs(Math.min(...all)) / step) * step : 0;
+  const maxV = minV + step * 4 >= Math.max(0, ...all) ? minV + step * 4 : minV + step * 5;
   const span = maxV - minV || 1;
   const y = (v: number) => height - ((v - minV) / span) * height;
   const x = (i: number) => (labels.length <= 1 ? width / 2 : (i * width) / (labels.length - 1));
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => maxV - t * span);
+  const nTicks = Math.round(span / step);
+  const ticks = Array.from({ length: nTicks + 1 }, (_, i) => maxV - i * step);
   const af = axisFormat ?? format;
   const base = y(Math.max(0, minV));
   return (
@@ -83,7 +85,7 @@ export function LineChart({
               ))}
             </defs>
             {ticks.map((_, i) => (
-              <line className="gd-grid-line" key={i} x1="0" x2={width} y1={(height * i) / 4} y2={(height * i) / 4} />
+              <line className="gd-grid-line" key={i} x1="0" x2={width} y1={(height * i) / nTicks} y2={(height * i) / nTicks} />
             ))}
             {minV < 0 && <line className="gd-zero-line" x1="0" x2={width} y1={y(0)} y2={y(0)} />}
             <g className="gd-line-reveal">
